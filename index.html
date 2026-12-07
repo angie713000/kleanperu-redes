@@ -178,8 +178,10 @@ const TXT_IMG=`Text style: headline in Cormorant Garamond SemiBold, deep green #
 const TXT_VID=`Text style: titles appear as clean animated captions that fade in with a gentle upward slide and fade out; headline in Cormorant Garamond SemiBold, deep green #173F24 on a warm white #FAF9F6 panel (or warm white on a deep green #173F24 band); secondary lines in Jost Medium; thin fresh green #4CB748 accent line; lower third, generous margins; Spanish text correctly spelled with accents and inverted punctuation, high contrast, no other text.`;
 const TECH_IMG=`Technical style: photorealistic documentary photograph, realistic skin, hands and fabrics, real Lima interiors. Cleaners wear plain neutral uniforms with no logos. Cleaning products are plain spray bottles without labels and green microfiber cloths. No logos, no brand names, no watermarks.`;
 const TECH_VID=`Technical style: photorealistic, shot like a modern smartphone video with subtle handheld movement, realistic skin, hands and fabrics, real Lima interiors. Cleaners wear plain neutral uniforms with no logos; plain unlabeled spray bottles and green microfiber cloths. People move naturally, blink and use their hands; nothing looks frozen. When a person speaks to camera, they use natural gestures and hand movement and an expressive face. No logos, no brand names, no watermarks, no music.`;
-const SIZE_IMG=`Image size by network: Instagram 4:5 vertical, 1080 × 1350 px. Facebook 4:5 vertical, 1080 × 1350 px. LinkedIn 4:5 vertical, 1080 × 1350 px. Keep every word and the logo area inside a safe margin of about 8% from each edge.`;
-const SIZE_VID_NOTE='Tamaño de salida del video: Reels de Instagram y Facebook, TikTok y LinkedIn en vertical 9:16, 1080 × 1920 px. Se elige en CapCut; no va dentro del prompt de Seedance.';
+const SIZE_BY={img:{'Instagram':'Image size for Instagram: 4:5 vertical, 1080 × 1350 px.','Facebook':'Image size for Facebook: 4:5 vertical, 1080 × 1350 px.','LinkedIn':'Image size for LinkedIn: 4:5 vertical, 1080 × 1350 px.'},vid:{'Instagram':'Video size for Instagram Reels: 9:16 vertical, 1080 × 1920 px.','Facebook':'Video size for Facebook Reels: 9:16 vertical, 1080 × 1920 px.','TikTok':'Video size for TikTok: 9:16 vertical, 1080 × 1920 px.','LinkedIn':'Video size for LinkedIn: 9:16 vertical, 1080 × 1920 px.'}};
+const SAFE='Keep every word and the logo area inside a safe margin of about 8% from each edge.';
+const NETS_BY=day=>day.type==='img'?['Instagram','Facebook','LinkedIn']:['Instagram','Facebook','TikTok','LinkedIn'];
+const SIZE_VID_NOTE='Tamaño por red: Reels de Instagram y Facebook, TikTok y LinkedIn en vertical 9:16, 1080 × 1920 px. Cada prompt de video trae el tamaño de su red.';
 const HRS_IMG='LinkedIn 12:00 · Facebook 12:00 · Instagram 13:00';
 const HRS_VID='LinkedIn 12:00 · Facebook (Reel) 12:00 · Instagram (Reel) 13:00 · TikTok 18:00';
 const DAYS=[
@@ -234,18 +236,17 @@ const DAYS=[
  note:'Saludo sin oferta, para todas las redes menos TikTok.'}
 ];
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-function compose(day,p){ const img=day.type==='img';
-  return 'Scene: '+p.t+'\n\nText on screen: '+p.x+'\n'+(img?TXT_IMG:TXT_VID)+'\n\n'+BRAND+'\n\n'+(img?TECH_IMG+'\n\n'+SIZE_IMG:TECH_VID); }
+function compose(day,p,net){ const img=day.type==='img'; const sz=SIZE_BY[img?'img':'vid'][net]||SIZE_BY[img?'img':'vid']['Instagram'];
+  return 'Scene: '+p.t+'\n\nText on screen: '+p.x+'\n'+(img?TXT_IMG:TXT_VID)+'\n\n'+BRAND+'\n\n'+(img?TECH_IMG+'\n\n'+sz+' '+SAFE:TECH_VID+'\n\n'+sz); }
 const LABP={img:'Imagen',vid:'Video'};
 function renderPrompts(){ const L=$('#plist'); L.innerHTML='';
   DAYS.filter(x=>!DROPD.has(x.d)).forEach(x=>{ const multi=x.prompts.length>1; const kind=x.type==='vid'?'Video':(multi?'Carrusel':'Foto fija');
     let h=`<div class="hd"><span class="dt">${esc(x.d)}</span><h3>${esc(x.title)}</h3></div><div style="margin:6px 0"><span class="ptag ${x.type}">${kind}</span><span class="ptag">${esc(x.dow)}</span></div><p style="font-size:13px;margin:6px 0;color:var(--mute)"><b>Se publica en:</b> ${x.type==='vid'?HRS_VID:HRS_IMG}</p>`;
-    x.prompts.forEach((p,i)=>{ const k=x.id+'_'+i; h+=`<div class="pp"><div class="pt"><span>${esc(p.l)}</span><div class="bt"><label><input type="checkbox" data-k="gen-${k}"> Generado</label><button type="button" class="cb" data-cp="pp_${k}">Copiar prompt</button></div></div><pre id="pp_${k}">${esc(compose(x,p))}</pre></div>`; });
-    if(x.type==='vid') h+=`<p style="font-size:13px;margin:8px 0 0;color:var(--mute)"><b>Tamaño:</b> ${esc(SIZE_VID_NOTE.replace('Tamaño de salida del video: ',''))}</p>`;
+    x.prompts.forEach((p,i)=>{ NETS_BY(x).forEach(n=>{ const k=x.id+'_'+i+'_'+n; h+=`<div class="pp"><div class="pt"><span>${esc(p.l)} · ${esc(n)}</span><div class="bt"><label><input type="checkbox" data-k="gen-${k}" ${state['gen-'+k]?'checked':''}> Generado</label><button type="button" class="cb" data-cp="pp_${k}">Copiar prompt</button></div></div><pre id="pp_${k}">${esc(compose(x,p,n))}</pre></div>`; }); });
     h+=`<div class="pp"><div class="pt"><span>Texto de la publicación</span><div class="bt"><button type="button" class="cb" data-cp="cp_${x.id}">Copiar texto</button></div></div><pre id="cp_${x.id}">${esc(x.copy+'\n\n'+TAGS)}</pre></div>`;
     if(x.note) h+=`<div class="pnote">${esc(x.note)}</div>`;
     const c=document.createElement('article'); c.className='pcard'; c.innerHTML=h; L.appendChild(c); }); }
-window.paintPrompts=function(){ let t=0,d=0; DAYS.filter(x=>!DROPD.has(x.d)).forEach(x=>x.prompts.forEach((p,i)=>{t++; if(state['gen-'+x.id+'_'+i])d++;})); $('#ptxt').textContent=d+'/'+t; $('#pbar').style.width=(t?d/t*100:0)+'%'; };
+window.paintPrompts=function(){ let t=0,d=0; DAYS.filter(x=>!DROPD.has(x.d)).forEach(x=>x.prompts.forEach((p,i)=>NETS_BY(x).forEach(n=>{t++; if(state['gen-'+x.id+'_'+i+'_'+n])d++;}))); $('#ptxt').textContent=d+'/'+t; $('#pbar').style.width=(t?d/t*100:0)+'%'; };
 $('#prompts').addEventListener('click',e=>{ const b=e.target.closest('[data-cp]'); if(!b) return; const el2=document.getElementById(b.dataset.cp), txt=el2.textContent, lab=b.textContent;
   const fb=()=>{ const r=document.createRange(); r.selectNodeContents(el2); const s=getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent='Seleccionado: Ctrl+C'; setTimeout(()=>b.textContent=lab,2500); };
   try{ navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent=lab,1500)},fb); }catch(err){ fb(); } });
@@ -263,8 +264,8 @@ function pieceDetail(p){
   h+=`<h4 class="sh">Texto de la publicación · en español</h4>`+bx(day.copy+'\n\n'+TAGS);
   const multi=day.prompts.length>1;
   h+=`<h4 class="sh">${vid?'Prompts para Seedance 2.5 · un prompt por clip':(multi?'Prompts del carrusel, imagen por imagen':'Prompt de la imagen')}</h4>`;
-  if(vid) h+=`<p class="nt">${esc(SIZE_VID_NOTE)}</p>`;
-  day.prompts.forEach(q=>{ h+=`<div class="il">${esc(q.l)}</div>`+bx(compose(day,q)); });
+  h+=`<p class="nt">${vid?'Cada prompt trae el tamaño de su red: Reels de Instagram y Facebook, TikTok y LinkedIn en 9:16, 1080 × 1920 px.':'Cada prompt trae el tamaño de su red: Instagram, Facebook y LinkedIn en 4:5 (1080 × 1350 px).'}</p>`;
+  day.prompts.forEach(q=>{ NETS_BY(day).forEach(n=>{ h+=`<div class="il">${esc(q.l)} · ${esc(n)}</div>`+bx(compose(day,q,n)); }); });
   if(day.note) h+=`<p class="nt">${esc(day.note)}</p>`;
   return h;
 }
